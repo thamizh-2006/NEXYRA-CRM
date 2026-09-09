@@ -1,0 +1,225 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      String     @default("SALES_REP")
+  isActive  Boolean  @default(true)
+  avatar    String?
+  phone     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  assignedCustomers Customer[]    @relation("AssignedCustomers")
+  assignedLeads     Lead[]        @relation("AssignedLeads")
+  assignedDeals     Deal[]        @relation("AssignedDeals")
+  assignedTasks     Task[]        @relation("AssignedTasks")
+  notes             Note[]
+  activities        Activity[]
+  notifications     Notification[]
+  auditLogs         AuditLog[]
+  passwordResetCodes PasswordResetCode[]
+
+  @@map("users")
+}
+
+model PasswordResetCode {
+  id        String   @id @default(uuid())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  codeHash  String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId, expiresAt])
+  @@map("password_reset_codes")
+}
+
+model Customer {
+  id           String         @id @default(uuid())
+  name         String
+  company      String?
+  email        String?
+  phone        String?
+  address      String?
+  city         String?
+  state        String?
+  country      String?
+  industry     String?
+  status       String @default("PROSPECT")
+  assignedUser User?          @relation("AssignedCustomers", fields: [assignedUserId], references: [id])
+  assignedUserId String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  // Relations
+  contacts  Contact[]
+  deals     Deal[]
+  tasks     Task[]     @relation("CustomerTasks")
+  notes     Note[]
+  activities Activity[] @relation("CustomerActivities")
+
+  @@map("customers")
+}
+
+model Contact {
+  id         String    @id @default(uuid())
+  firstName  String
+  lastName   String
+  jobTitle   String?
+  email      String?
+  phone      String?
+  notes      String?
+  customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customerId String
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@map("contacts")
+}
+
+model Lead {
+  id             String       @id @default(uuid())
+  name           String
+  company        String?
+  email          String?
+  phone          String?
+  source         String   @default("OTHER")
+  status         String   @default("NEW")
+  priority       String @default("MEDIUM")
+  estimatedValue Float?
+  notes          String?
+  assignedUser   User?        @relation("AssignedLeads", fields: [assignedUserId], references: [id])
+  assignedUserId String?
+  convertedAt    DateTime?
+  convertedToCustomerId String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  // Relations
+  tasks      Task[]     @relation("LeadTasks")
+  notes_rel  Note[]
+  activities Activity[] @relation("LeadActivities")
+
+  @@map("leads")
+}
+
+model Deal {
+  id               String    @id @default(uuid())
+  name             String
+  customer         Customer? @relation(fields: [customerId], references: [id])
+  customerId       String?
+  value            Float   @default(0)
+  stage            String @default("NEW")
+  probability      Int       @default(0)
+  expectedCloseDate DateTime?
+  description      String?
+  assignedUser     User?     @relation("AssignedDeals", fields: [assignedUserId], references: [id])
+  assignedUserId   String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  // Relations
+  tasks      Task[]     @relation("DealTasks")
+  notes      Note[]
+  activities Activity[] @relation("DealActivities")
+
+  @@map("deals")
+}
+
+model Task {
+  id               String       @id @default(uuid())
+  title            String
+  description      String?
+  type             String     @default("TASK")
+  status           String   @default("PENDING")
+  priority         String @default("MEDIUM")
+  dueDate          DateTime?
+  relatedCustomer  Customer?    @relation("CustomerTasks", fields: [relatedCustomerId], references: [id])
+  relatedCustomerId String?
+  relatedLead      Lead?        @relation("LeadTasks", fields: [relatedLeadId], references: [id])
+  relatedLeadId    String?
+  relatedDeal      Deal?        @relation("DealTasks", fields: [relatedDealId], references: [id])
+  relatedDealId    String?
+  assignedUser     User?        @relation("AssignedTasks", fields: [assignedUserId], references: [id])
+  assignedUserId   String?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@map("tasks")
+}
+
+model Note {
+  id         String    @id @default(uuid())
+  content    String
+  author     User      @relation(fields: [authorId], references: [id])
+  authorId   String
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customerId String?
+  lead       Lead?     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  leadId     String?
+  deal       Deal?     @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  dealId     String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@map("notes")
+}
+
+model Activity {
+  id               String       @id @default(uuid())
+  type             String
+  title            String
+  description      String?
+  user             User         @relation(fields: [userId], references: [id])
+  userId           String
+  relatedCustomer  Customer?    @relation("CustomerActivities", fields: [relatedCustomerId], references: [id])
+  relatedCustomerId String?
+  relatedLead      Lead?        @relation("LeadActivities", fields: [relatedLeadId], references: [id])
+  relatedLeadId    String?
+  relatedDeal      Deal?        @relation("DealActivities", fields: [relatedDealId], references: [id])
+  relatedDealId    String?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@map("activities")
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  title     String
+  message   String
+  type      String @default("GENERAL")
+  isRead    Boolean          @default(false)
+  link      String?
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@map("notifications")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  user      User?    @relation(fields: [userId], references: [id])
+  userId    String?
+  action    String
+  entity    String
+  entityId  String?
+  metadata  String?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  @@map("audit_logs")
+}
