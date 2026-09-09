@@ -1,6 +1,7 @@
 # NEXYRA CRM
 
-A full-stack customer relationship management application for managing customers, contacts, leads, deals, tasks, activities, notifications, reports, and team access.
+
+
 
 ## Features
 
